@@ -101,6 +101,7 @@ jobs:
           path: site
 
   deploy:
+    if: always() && needs.package.result == 'success'
     needs: package
     runs-on: ubuntu-latest
     permissions:
