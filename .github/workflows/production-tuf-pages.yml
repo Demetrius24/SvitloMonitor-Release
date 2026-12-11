@@ -1,0 +1,114 @@
+name: Publish signed Svitlo Monitor metadata
+on:
+  workflow_dispatch:
+    inputs:
+      refresh_timestamp:
+        description: Sign and deploy a new timestamp
+        type: boolean
+        default: false
+  schedule:
+    - cron: '31 4 * * *'
+
+permissions: {}
+concurrency:
+  group: production-tuf-pages
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    if: github.repository == 'Demetrius24/SvitloMonitor-Release' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: published-pages-tree
+          path: docs/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+
+  renew:
+    if: (github.event_name == 'schedule' || inputs.refresh_timestamp) && github.repository == 'Demetrius24/SvitloMonitor-Release'
+    needs: stage
+    runs-on: ubuntu-latest
+    environment: tuf-timestamp
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install timestamp signing libraries
+        run: python -m pip install 'tuf==7.0.1' 'securesystemslib[crypto]==1.6.0' 'cryptography==51.0.1'
+      - name: Verify the public repository and renew timestamp
+        env:
+          SVITLO_TIMESTAMP_KEY: ${{ secrets.SVITLO_TIMESTAMP_KEY }}
+          SVITLO_TIMESTAMP_PASSWORD: ${{ secrets.SVITLO_TIMESTAMP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          current="$(cat trust/current-root-version)"
+          [[ "$current" =~ ^[1-9][0-9]{0,8}$ ]]
+          snapshot="$(find docs/metadata -maxdepth 1 -type f -name '*.snapshot.json' | sort -V | tail -n 1)"
+          test -n "$snapshot"
+          python tuf_ops/tuf_signing.py refresh-timestamp docs/metadata \
+            --initial-root trust/1.root.json --root "docs/metadata/$current.root.json" \
+            --snapshot "$snapshot"
+      - name: Persist only the timestamp with a non-force push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git diff --quiet -- . ':!docs/metadata/timestamp.json'
+          test -z "$(git ls-files --others --exclude-standard)"
+          git add -- docs/metadata/timestamp.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m 'Renew signed TUF timestamp'
+          git -c credential.helper='!gh auth git-credential' push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: refreshed-pages-tree
+          path: docs/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 1
+
+  package:
+    if: always() && needs.stage.result == 'success' && (needs.renew.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.refresh_timestamp))
+    needs: [stage, renew]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ needs.renew.result == 'success' && 'refreshed-pages-tree' || 'published-pages-tree' }}
+          path: site
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: site
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        id: deployment
