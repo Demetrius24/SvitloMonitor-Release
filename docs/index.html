@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Svitlo Monitor — графік відключень електроенергії для Windows</title>
+<meta name="description" content="Svitlo Monitor — безкоштовний застосунок для Windows, який показує плановий графік відключень електроенергії, надсилає сповіщення та працює у системному треї.">
+<meta name="theme-color" content="#0a1220">
+<meta property="og:title" content="Svitlo Monitor — графік відключень світла завжди перед очима">
+<meta property="og:description" content="Безкоштовний застосунок для Windows: графік відключень, сповіщення, системний трей та індикатор панелі завдань Windows 11.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://demetrius24.github.io/SvitloMonitor-Release/screenshots/home.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --background: #0a1220;
+    --surface: #111c30;
+    --surface-2: #17253f;
+    --border: #24344f;
+    --text: #f2f6fc;
+    --muted: #a6b6d0;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --primary-bright: #60a5fa;
+    --on-primary: #ffffff;
+    --shot-bg: #eef2f9;
+    --radius: 12px;
+    --container: 1200px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 520px at 78% -8%, rgba(37, 99, 235, .30), transparent 62%),
+      radial-gradient(700px 420px at -5% 18%, rgba(37, 99, 235, .12), transparent 60%),
+      var(--background);
+    background-repeat: no-repeat;
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  img { display: block; max-width: 100%; height: auto; }
+
+  a { color: inherit; }
+
+  h1, h2, h3 {
+    font-family: "Inter Tight", "Inter", "Segoe UI", system-ui, sans-serif;
+    margin: 0;
+  }
+
+  p { margin: 0; }
+
+  .container {
+    width: 100%;
+    max-width: var(--container);
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  .ic { flex: none; display: block; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font: 600 16px/1 "Inter", "Segoe UI", system-ui, sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn:focus-visible, a:focus-visible {
+    outline: 2px solid var(--primary-bright);
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+  .btn-lg { min-height: 52px; padding: 0 24px; }
+  .btn-md { min-height: 42px; padding: 0 18px; font-size: 15px; }
+  .btn-sm { min-height: 38px; padding: 0 16px; font-size: 14px; }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-secondary {
+    background: rgba(23, 37, 63, .65);
+    border-color: var(--border);
+    color: var(--text);
+  }
+  .btn-secondary:hover { background: var(--surface-2); border-color: #33486b; }
+
+  /* ---------- Nav ---------- */
+  .nav { padding: 18px 0; }
+  .nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+  }
+  .logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--primary);
+    display: grid;
+    place-items: center;
+    color: #fff;
+  }
+  .brand-name {
+    font: 700 20px/1 "Inter Tight", "Inter", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -.2px;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+  }
+  .nav-links > a:not(.btn) {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: color .15s ease;
+  }
+  .nav-links > a:not(.btn):hover { color: var(--text); }
+  .nav-cta-mobile { display: none; }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 40px 0 88px; }
+  .hero-inner {
+    display: flex;
+    align-items: center;
+    gap: 56px;
+  }
+  .hero-copy {
+    flex: 0 1 580px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--primary-bright);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .badge::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary-bright);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 4.1vw, 3.5rem);
+    font-weight: 700;
+    line-height: 1.06;
+    letter-spacing: -1.5px;
+    text-wrap: balance;
+  }
+  .lede {
+    max-width: 520px;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1.55;
+  }
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .meta { color: var(--muted); font-size: 14px; }
+  .hero-shot {
+    flex: 1 1 560px;
+    min-width: 0;
+  }
+  .hero-shot img {
+    width: 100%;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    box-shadow: 0 30px 70px rgba(2, 8, 23, .55), 0 0 0 1px rgba(96, 165, 250, .08);
+  }
+
+  /* ---------- Highlights ---------- */
+  .highlights {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 56px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .highlight {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .icon-box {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--primary-bright);
+    display: grid;
+    place-items: center;
+  }
+  .highlight strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .highlight span:not(.icon-box) {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  /* ---------- Sections ---------- */
+  .section { padding: 72px 0; }
+  .eyebrow {
+    color: var(--primary-bright);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .section h2 {
+    font-size: clamp(1.75rem, 2.8vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -.5px;
+    text-wrap: balance;
+  }
+  .section-sub {
+    margin-top: 12px;
+    max-width: 600px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .section-head { margin-bottom: 40px; }
+
+  /* ---------- Features ---------- */
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .feature {
+    padding: 24px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .feature .icon-box { width: 40px; height: 40px; }
+  .feature h3 {
+    margin-top: 14px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .feature p {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  /* ---------- Taskbar split ---------- */
+  .split {
+    display: flex;
+    align-items: center;
+    gap: 56px;
+  }
+  .split-copy { flex: 0 1 520px; }
+  .split-copy .section-sub { margin-top: 16px; }
+  .checks {
+    list-style: none;
+    margin: 20px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .checks li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .checks .ic { color: var(--primary-bright); }
+  .split-shot {
+    flex: 1 1 560px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 20px;
+    background: var(--shot-bg);
+  }
+  .split-shot img { width: 100%; border-radius: 12px; }
+
+  /* ---------- Gallery ---------- */
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .gallery-grid figure { margin: 0; }
+  .gallery-grid img {
+    width: 100%;
+    aspect-ratio: 2048 / 1225;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+  }
+  .gallery-grid figcaption {
+    margin-top: 12px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* ---------- Download ---------- */
+  .download-section { padding-bottom: 88px; }
+  .download-card {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 48px 56px;
+    border-radius: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    text-align: center;
+    box-shadow: 0 30px 80px rgba(2, 8, 23, .45);
+  }
+  .download-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--primary);
+    color: #fff;
+    display: grid;
+    place-items: center;
+  }
+  .download-card p.card-text {
+    max-width: 600px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+  .version-line {
+    color: var(--primary-bright);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .divider {
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--border);
+  }
+  .release-notes { width: 100%; text-align: left; }
+  .release-notes h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 10px;
+  }
+  .release-notes ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+  }
+  .release-notes li {
+    position: relative;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .release-notes li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 9px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary-bright);
+  }
+  .req {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .donate {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px 12px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  /* ---------- Footer ---------- */
+  .footer {
+    padding: 28px 0 40px;
+    border-top: 1px solid var(--border);
+  }
+  .footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+  }
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+  .footer, .footer a { color: var(--muted); font-size: 14px; }
+  .footer a { text-decoration: none; transition: color .15s ease; }
+  .footer a:hover { color: var(--text); }
+  .footer-note {
+    margin-top: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+    line-height: 1.6;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1024px) {
+    .nav-links > a:not(.btn) { display: none; }
+    .hero-inner { flex-direction: column; align-items: stretch; gap: 40px; }
+    .hero-copy { flex: none; }
+    .hero-shot { flex: none; }
+    .highlights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .features-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .split { flex-direction: column; align-items: stretch; gap: 32px; }
+    .split-copy, .split-shot { flex: none; }
+  }
+
+  @media (max-width: 720px) {
+    .container { padding: 0 20px; }
+    .nav-links .btn { display: none; }
+    .nav-cta-mobile { display: inline-flex; }
+    .brand-name { font-size: 18px; }
+    .logo { width: 36px; height: 36px; }
+    .hero { padding: 20px 0 48px; }
+    .hero-copy { gap: 20px; }
+    .lede { font-size: 16px; }
+    .cta-row { flex-direction: column; align-items: stretch; width: 100%; }
+    .highlights { grid-template-columns: 1fr; padding-bottom: 16px; }
+    .section { padding: 40px 0; }
+    .section-head { margin-bottom: 24px; }
+    .features-grid { grid-template-columns: 1fr; gap: 12px; }
+    .feature { padding: 20px; }
+    .feature .icon-box { width: 36px; height: 36px; }
+    .feature h3 { font-size: 18px; margin-top: 12px; }
+    .gallery-grid { grid-template-columns: 1fr; gap: 20px; }
+    .gallery-grid img { aspect-ratio: 16 / 10; }
+    .download-section { padding-bottom: 48px; }
+    .download-card { padding: 32px 20px; border-radius: 20px; gap: 16px; }
+    .download-card .cta-row .btn { width: 100%; }
+    .release-notes { text-align: left; }
+    .footer { padding: 24px 0 32px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="container nav-inner">
+    <a class="brand" href="#top" aria-label="Svitlo Monitor — на початок сторінки">
+      <span class="logo" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+      </span>
+      <span class="brand-name">Svitlo Monitor</span>
+    </a>
+    <nav class="nav-links" aria-label="Основна навігація">
+      <a href="#features">Можливості</a>
+      <a href="#taskbar">Індикатор</a>
+      <a href="#screenshots">Скріншоти</a>
+      <a href="#download">Завантаження</a>
+      <a class="btn btn-secondary btn-sm js-download" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases/latest/download/SvitloMonitor_Setup.exe">
+        <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+        Завантажити
+      </a>
+    </nav>
+    <a class="btn btn-secondary btn-sm nav-cta-mobile js-download" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases/latest/download/SvitloMonitor_Setup.exe">Завантажити</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <span class="badge">Остання версія: <span data-rel="version">2.9.3</span></span>
+        <h1>Графік відключень світла — завжди перед очима</h1>
+        <p class="lede">Svitlo Monitor — безкоштовний застосунок для Windows. Він показує плановий графік відключень, нагадує про найближчі події та працює у системному треї.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg js-download" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases/latest/download/SvitloMonitor_Setup.exe">
+            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+            Завантажити для Windows
+          </a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases">
+            Усі релізи
+            <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </a>
+        </div>
+        <p class="meta">Windows 10 / 11 · <span data-rel="size">131 МБ</span> · Безкоштовно</p>
+      </div>
+      <div class="hero-shot">
+        <img src="screenshots/home.png" width="2048" height="1225" alt="Головний екран Svitlo Monitor: поточний статус, графік на сьогодні та тиждень" fetchpriority="high">
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Коротко про можливості">
+    <div class="container">
+      <ul class="highlights">
+        <li class="highlight">
+          <span class="icon-box" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 10H3c0-2 3-3 3-10Z"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></span>
+          <div><strong>Сповіщення Windows</strong><span>Нагадування за 15, 30 і 60 хвилин.</span></div>
+        </li>
+        <li class="highlight">
+          <span class="icon-box" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg></span>
+          <div><strong>Системний трей</strong><span>Стан графіка без відкриття вікна.</span></div>
+        </li>
+        <li class="highlight">
+          <span class="icon-box" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <div><strong>Панель завдань Windows 11</strong><span>Таймер і статус просто на панелі.</span></div>
+        </li>
+        <li class="highlight">
+          <span class="icon-box" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+          <div><strong>Кілька адрес</strong><span>Дім, дача, офіс — кожна черга окремо.</span></div>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">Можливості</p>
+        <h2>Усе про ваш графік — в одному вікні</h2>
+        <p class="section-sub">Від поточного статусу до календаря на місяць. Програма показує плановий графік, а не фактичну наявність світла.</p>
+      </div>
+      <div class="features-grid">
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h3>Моніторинг графіків</h3>
+          <p>Поточний статус за графіком, найближча планова подія та час до неї.</p>
+        </article>
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>
+          <h3>Тиждень і календар</h3>
+          <p>Погодинний розклад на тиждень і календар за датами.</p>
+        </article>
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 10H3c0-2 3-3 3-10Z"/><path d="M10.3 21a2 2 0 0 0 3.4 0"/></svg></span>
+          <h3>Push-сповіщення</h3>
+          <p>Нагадування про відключення, відновлення та оновлення графіка.</p>
+        </article>
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
+          <h3>Кілька адрес</h3>
+          <p>Додайте дім, дачу й офіс і перемикайтеся між ними.</p>
+        </article>
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+          <h3>Карта України</h3>
+          <p>Оберіть область, оператора та чергу на карті.</p>
+        </article>
+        <article class="feature">
+          <span class="icon-box" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg></span>
+          <h3>Українська та англійська</h3>
+          <p>Інтерфейс двома мовами та зручні налаштування вигляду.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="taskbar">
+    <div class="container split">
+      <div class="split-copy">
+        <p class="eyebrow">Індикатор панелі завдань Windows 11</p>
+        <h2>Стан світла — просто на панелі завдань</h2>
+        <p class="section-sub">Кругова шкала навколо блискавки показує час до найближчого відключення чи відновлення. Доступні повний, компактний і мінімальний режими.</p>
+        <ul class="checks">
+          <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Зелений — світло є за графіком</li>
+          <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Жовтий — до відключення менше 60 хв</li>
+          <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Червоний — триває планове відключення</li>
+          <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Помаранчевий — до відновлення менше 60 хв</li>
+        </ul>
+      </div>
+      <div class="split-shot">
+        <img src="screenshots/tray-statuses.png" width="1280" height="795" alt="Шість станів індикатора Svitlo Monitor: світло є, до відключення менше 60 хв, світла немає, до включення менше 60 хв, немає даних, інформативний режим" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="screenshots">
+    <div class="container">
+      <div class="section-head">
+        <p class="eyebrow">Скріншоти</p>
+        <h2>Погляньте, як це виглядає</h2>
+      </div>
+      <div class="gallery-grid">
+        <figure>
+          <img src="screenshots/my-schedule.png" width="2048" height="1213" alt="Мій графік: детальний графік відключень на тиждень" loading="lazy">
+          <figcaption>Мій графік: тиждень і статус черги</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/calendar.png" width="2048" height="1208" alt="Календар: графік відключень за датами місяця" loading="lazy">
+          <figcaption>Календар за датами</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/notifications.png" width="2048" height="1200" alt="Налаштування сповіщень про відключення та відновлення світла" loading="lazy">
+          <figcaption>Сповіщення та нагадування</figcaption>
+        </figure>
+        <figure>
+          <img src="screenshots/ukraine-map.png" width="2048" height="1193" alt="Карта України з областями та підключеними джерелами графіків" loading="lazy">
+          <figcaption>Карта України</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="section download-section" id="download">
+    <div class="container">
+      <div class="download-card">
+        <span class="download-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg>
+        </span>
+        <h2>Завантажте останню версію Svitlo Monitor</h2>
+        <p class="card-text">Кнопка завжди веде на найновіший реліз. Коли виходить оновлення, сторінка автоматично показує нову версію.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg js-download" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases/latest/download/SvitloMonitor_Setup.exe">
+            <svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/></svg>
+            Завантажити для Windows
+          </a>
+          <a class="btn btn-secondary btn-lg" href="https://github.com/Demetrius24/SvitloMonitor-Release/releases">
+            Усі релізи
+            <svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>
+          </a>
+        </div>
+        <p class="version-line">Версія <span data-rel="version">2.9.3</span> · <span data-rel="date">17 грудня 2026</span> · <span data-rel="size">131 МБ</span></p>
+        <hr class="divider">
+        <div class="release-notes" id="release-notes" hidden>
+          <h3 id="release-notes-title">Що нового</h3>
+          <ul id="release-notes-list"></ul>
+        </div>
+        <div class="req">
+          <span>Windows 10 / 11</span>
+          <span>Потрібен інтернет для оновлення графіків</span>
+          <span>Дозвольте сповіщення Windows</span>
+        </div>
+        <div class="donate">
+          <span>Проєкт розвивається завдяки донатам.</span>
+          <a class="btn btn-secondary btn-sm" href="https://send.monobank.ua/jar/415VV3ud4T">
+            <svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+            Підтримати проєкт
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-row">
+      <span>© 2026 Svitlo Monitor</span>
+      <div class="footer-links">
+        <a href="https://github.com/Demetrius24/SvitloMonitor-Release">GitHub</a>
+        <a href="https://github.com/Demetrius24/SvitloMonitor-Release/issues">Повідомити про проблему</a>
+        <a href="https://github.com/Demetrius24/SvitloMonitor-Release/releases">Усі релізи</a>
+        <a href="https://send.monobank.ua/jar/415VV3ud4T">monobank</a>
+      </div>
+    </div>
+    <p class="footer-note">Програма показує плановий графік, а не фактичну наявність світла</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var REPO = 'Demetrius24/SvitloMonitor-Release';
+  var FALLBACK_DOWNLOAD = 'https://github.com/' + REPO + '/releases/latest/download/SvitloMonitor_Setup.exe';
+  var API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  var CACHE_KEY = 'svitlo-monitor-latest-release';
+  var CACHE_TTL = 5 * 60 * 1000;
+
+  var dateFmt = new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' });
+
+  function formatDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return dateFmt.format(d).replace(/\s*р\.$/, '');
+  }
+
+  function formatSize(bytes) {
+    if (!bytes) return '';
+    return Math.round(bytes / 1048576) + ' МБ';
+  }
+
+  function setText(rel, text) {
+    if (!text) return;
+    document.querySelectorAll('[data-rel="' + rel + '"]').forEach(function (el) {
+      el.textContent = text;
+    });
+  }
+
+  function setDownloadLinks(url) {
+    document.querySelectorAll('a.js-download').forEach(function (a) {
+      a.href = url || FALLBACK_DOWNLOAD;
+    });
+  }
+
+  function uaNotes(body) {
+    if (!body) return [];
+    var m = body.match(/##\s*Українська([\s\S]*?)(?:\n##\s|$)/i);
+    var src = m ? m[1] : body;
+    return src.split('\n')
+      .map(function (line) { return line.trim(); })
+      .filter(function (line) { return /^[-*]\s+/.test(line); })
+      .map(function (line) { return line.replace(/^[-*]\s+/, '').replace(/\*\*|__|`/g, ''); });
+  }
+
+  function apply(release) {
+    if (!release || !release.tag_name) return;
+    var version = String(release.tag_name).replace(/^v/i, '');
+    setText('version', version);
+    setText('date', formatDate(release.published_at || release.created_at));
+
+    var setup = (release.assets || []).filter(function (a) {
+      return a && a.name === 'SvitloMonitor_Setup.exe';
+    })[0];
+    if (setup) {
+      setText('size', formatSize(setup.size));
+      setDownloadLinks(setup.browser_download_url);
+    } else {
+      setDownloadLinks(FALLBACK_DOWNLOAD);
+    }
+
+    var notes = uaNotes(release.body);
+    var box = document.getElementById('release-notes');
+    var list = document.getElementById('release-notes-list');
+    var title = document.getElementById('release-notes-title');
+    if (box && list && title && notes.length) {
+      title.textContent = 'Що нового у версії ' + version;
+      list.textContent = '';
+      notes.forEach(function (text) {
+        var li = document.createElement('li');
+        li.textContent = text;
+        list.appendChild(li);
+      });
+      box.hidden = false;
+    }
+  }
+
+  function slim(data) {
+    return {
+      tag_name: data.tag_name,
+      published_at: data.published_at,
+      created_at: data.created_at,
+      body: data.body,
+      assets: (data.assets || []).map(function (a) {
+        return { name: a.name, size: a.size, browser_download_url: a.browser_download_url };
+      })
+    };
+  }
+
+  var cache = null;
+  try {
+    cache = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+  } catch (e) { cache = null; }
+
+  if (cache && cache.data) apply(cache.data);
+  if (cache && Date.now() - cache.t < CACHE_TTL) return;
+
+  fetch(API, { headers: { Accept: 'application/vnd.github+json' } })
+    .then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(function (data) {
+      var clean = slim(data);
+      apply(clean);
+      try {
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), data: clean }));
+      } catch (e) {}
+    })
+    .catch(function () {
+      /* Мережа або ліміт GitHub API недоступні — на сторінці лишаються вбудовані значення. */
+    });
+})();
+</script>
+
+</body>
+</html>
